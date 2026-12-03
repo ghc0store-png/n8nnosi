@@ -723,9 +723,13 @@ function ago(iso, now) { const d = new Date(iso); if (isNaN(d)) return ""; const
 function toast(t) { const e = document.createElement("div"); e.className = "toast"; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 2800); }
 
 async function api(path, body) {
-  const r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  let r;
+  try { r = await fetch(API + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + token, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new Error("Koneksi terputus. Periksa internet Anda lalu coba lagi."); }
   if (r.status === 401) { showLogin(); throw new Error("login"); }
-  return r.json();
+  const t = await r.text();
+  try { return JSON.parse(t); }
+  catch (e) { throw new Error(r.status === 502 || r.status === 503 || r.status === 504 ? "Server sedang sibuk atau tidak menjawab. Coba lagi sebentar." : "Balasan server tidak terbaca (kode " + r.status + "). Coba lagi."); }
 }
 function showLogin() { try { localStorage.removeItem("tok"); localStorage.removeItem("cacheS"); localStorage.removeItem("pil"); } catch (e) {} token = ""; S = null; USERS = null; EMAIL = ""; $("#layer").innerHTML = ""; $("#em").value = ""; $("#pw").value = ""; $("#app").hidden = true; $("#login").hidden = false; }
 function enter() {
