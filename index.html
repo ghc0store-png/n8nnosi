@@ -1055,56 +1055,35 @@ SB.buat = async (PDFLib, tpl, r) => {
 };
 SB.namaBerkas = (s) => (SB.WIN(s).replace(/[\/:*?"<>|]+/g, "-").replace(/\.+$/, "").trim() || "tanpa-nama").slice(0, 80);
 
-window.slipBulan = async () => {
-  const P = await getPil();
-  const slip = (P && P.slip) || {};
-  const idxB = (p) => { const m = String(p).toUpperCase().split(" "); return (+m[1] || 0) * 12 + NAMA_BLN.indexOf(m[0]); };
-  const bulan = [...new Set(Object.values(slip).flatMap((o) => (o.periode || []).map((p) => String(p).toUpperCase())))].sort((a, b) => idxB(b) - idxB(a));
-  const lokasi = Object.keys(slip).sort();
-  if (!bulan.length) return toast("Daftar bulan belum tersedia — coba lagi sebentar");
-  $("#layer").innerHTML = `<div class="modal" id="mdl"><div class="sheet" style="max-width:520px">
-    <h4>Unduh semua slip gaji (ZIP)</h4>
-    <p class="mut" style="margin:0 0 12px;font-size:13px">Semua slip pada bulan yang dipilih, satu PDF per orang, dikelompokkan per lokasi di dalam satu berkas ZIP.</p>
-    <div class="form"><label>Bulan<select id="sb_bln">${optHtml(bulan, bulan[0])}</select></label>
-    <label>Lokasi<select id="sb_lok"><option value="">Semua lokasi</option>${optHtml(lokasi, "")}</select></label></div>
-    <div class="fstat" id="sb_st" style="margin-top:8px"></div>
-    <div class="row" style="margin-top:12px"><button class="btn" id="sb_batal">Tutup</button><button class="btn pri" id="sb_go">Buat ZIP</button></div>
-  </div></div>`;
-  let jalan = false;
-  const tutup = () => { if (!jalan) $("#layer").innerHTML = ""; };
-  $("#sb_batal").onclick = tutup; $("#mdl").onclick = (e) => { if (e.target.id === "mdl") tutup(); };
-  $("#sb_go").onclick = async () => {
-    const st = $("#sb_st"), btn = $("#sb_go"), bln = $("#sb_bln").value, lok = $("#sb_lok").value;
-    jalan = true; btn.disabled = true; $("#sb_batal").disabled = true;
-    try {
-      setStat(st, "Mengambil data rekap gaji…");
-      const j = await api("/api/slip/bulan", { periode: bln });
-      if (!j || !j.ok) throw new Error((j && j.error) || "Gagal mengambil data rekap gaji");
-      let rows = j.rows.filter((r) => !lok || String(r.lokasi).trim().toUpperCase() === lok.trim().toUpperCase());
-      if (!rows.length) throw new Error("Tidak ada data slip untuk pilihan ini.");
-      setStat(st, "Menyiapkan pustaka PDF…");
-      await Promise.all([kpSkrip("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"), bbJSZip()]);
-      const tb = await (await fetch("slip-template.pdf", { cache: "no-cache" })).arrayBuffer();
-      const tpl = await PDFLib.PDFDocument.load(tb);
-      const zip = new JSZip(), pakai = {}; let n = 0, gagal = 0;
-      for (const r of rows) {
-        try {
-          const folder = SB.namaBerkas(r.lokasi), dasar = SB.namaBerkas(r.nama);
-          const kunci = (folder + "/" + dasar).toLowerCase(); pakai[kunci] = (pakai[kunci] || 0) + 1;
-          zip.file(folder + "/" + dasar + (pakai[kunci] > 1 ? " (" + pakai[kunci] + ")" : "") + ".pdf", await SB.buat(PDFLib, tpl, r));
-        } catch (e) { gagal++; }
-        n++;
-        if (n % 25 === 0) { setStat(st, "Membuat slip " + n + " dari " + rows.length + "…"); await new Promise((ok) => setTimeout(ok, 0)); }
-      }
-      setStat(st, "Menyusun ZIP…");
-      const blob = await zip.generateAsync({ type: "blob", compression: "STORE", streamFiles: true }, (m) => { setStat(st, "Menyusun ZIP… " + Math.round(m.percent) + "%"); });
-      bbSave(blob, "Slip Gaji " + (lok ? SB.namaBerkas(lok) + " " : "") + bln + ".zip");
-      setStat(st, (rows.length - gagal) + " slip selesai" + (gagal ? ", " + gagal + " gagal dibuat" : "") + " (" + Math.round(blob.size / 1048576 * 10) / 10 + " MB). Berkas ZIP diunduh.", "ok");
-    } catch (e) {
-      if (e.message !== "login") setStat(st, e.message || "Gagal membuat ZIP", "er");
+/* Menjalankan unduhan ZIP: bln = "NOVEMBER 2026", lok = "" (semua) atau nama lokasi; st = elemen status */
+SB.jalan = async (bln, lok, st) => {
+  try {
+    setStat(st, "Mengambil data rekap gaji…");
+    const j = await api("/api/slip/bulan", { periode: bln });
+    if (!j || !j.ok) throw new Error((j && j.error) || "Gagal mengambil data rekap gaji");
+    const rows = j.rows.filter((r) => !lok || String(r.lokasi).trim().toUpperCase() === lok.trim().toUpperCase());
+    if (!rows.length) throw new Error("Tidak ada data slip untuk pilihan ini.");
+    setStat(st, "Menyiapkan pustaka PDF…");
+    await Promise.all([kpSkrip("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"), bbJSZip()]);
+    const tb = await (await fetch("slip-template.pdf", { cache: "no-cache" })).arrayBuffer();
+    const tpl = await PDFLib.PDFDocument.load(tb);
+    const zip = new JSZip(), pakai = {}; let n = 0, gagal = 0;
+    for (const r of rows) {
+      try {
+        const folder = SB.namaBerkas(r.lokasi), dasar = SB.namaBerkas(r.nama);
+        const kunci = (folder + "/" + dasar).toLowerCase(); pakai[kunci] = (pakai[kunci] || 0) + 1;
+        zip.file(folder + "/" + dasar + (pakai[kunci] > 1 ? " (" + pakai[kunci] + ")" : "") + ".pdf", await SB.buat(PDFLib, tpl, r));
+      } catch (e) { gagal++; }
+      n++;
+      if (n % 25 === 0) { setStat(st, "Membuat slip " + n + " dari " + rows.length + "…"); await new Promise((ok) => setTimeout(ok, 0)); }
     }
-    jalan = false; btn.disabled = false; $("#sb_batal").disabled = false;
-  };
+    setStat(st, "Menyusun ZIP…");
+    const blob = await zip.generateAsync({ type: "blob", compression: "STORE", streamFiles: true }, (m) => { setStat(st, "Menyusun ZIP… " + Math.round(m.percent) + "%"); });
+    bbSave(blob, "Slip Gaji " + (lok ? SB.namaBerkas(lok) + " " : "") + bln + ".zip");
+    setStat(st, (rows.length - gagal) + " slip selesai" + (gagal ? ", " + gagal + " gagal dibuat" : "") + " (" + Math.round(blob.size / 1048576 * 10) / 10 + " MB). Berkas ZIP diunduh.", "ok");
+  } catch (e) {
+    if (e.message !== "login") setStat(st, e.message || "Gagal membuat ZIP", "er");
+  }
 };
 
 /* ---------- Slip Gaji MANUAL: isi sendiri bila ada permintaan di luar Rekap Gaji ---------- */
@@ -1195,25 +1174,45 @@ window.formSlip = async () => {
     return ["SEMUA"].concat(key ? o.bln[key] : o.bln ? [] : o.nama || []);
   };
   const l0 = slip[ls.lokasi] ? ls.lokasi : "", b0 = l0 ? (bulanOf(l0).includes(ls.bulan) ? ls.bulan : bulanOf(l0).includes(cur) ? cur : bulanOf(l0)[0]) : "";
-  sheet("Minta slip gaji", `<div class="form"><label>Lokasi / client<select id="f_lokasi">${optHtml(lokasi, l0, "Pilih lokasi…")}</select></label>
-    <label>Nama karyawan (sesuai bulan)<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}</select></label>
-    <label>Bulan (sesuai Rekap Gaji)<select id="f_bulan">${optHtml(l0 ? bulanOf(l0) : [], b0, "Pilih lokasi dulu")}</select></label></div>`, "Kirim ke bot", () => {
+  const ZIP = "__ZIP__", zipNama = `<option value="${ZIP}">SEMUA — ZIP, 1 PDF per orang</option>`, idxB = (p) => { const m = String(p).split(" "); return (+m[1] || 0) * 12 + NAMA_BLN.indexOf(m[0]); };
+  const semuaBulan = [...new Set(lokasi.flatMap((l) => bulanOf(l)))].sort((x, y) => idxB(y) - idxB(x));
+  const optLok = `<option value="">Pilih lokasi…</option><option value="${ZIP}">★ SEMUA LOKASI — ZIP, 1 PDF per orang</option>` + optHtml(lokasi, l0);
+  sheet("Minta slip gaji", `<div class="form"><label>Lokasi / client<select id="f_lokasi">${optLok}</select></label>
+    <label>Nama karyawan (sesuai bulan)<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}${l0 ? zipNama : ""}</select></label>
+    <label>Bulan (sesuai Rekap Gaji)<select id="f_bulan">${optHtml(l0 ? bulanOf(l0) : [], b0, "Pilih lokasi dulu")}</select></label><div class="fstat" id="f_st"></div></div>`, "Kirim ke bot", () => {
     const d = { nama: $("#f_nama").value, bulan: $("#f_bulan").value, lokasi: $("#f_lokasi").value };
     if (!d.nama || !d.bulan || !d.lokasi) { toast("Pilih lokasi, nama, dan bulan"); return false; }
+    if (d.lokasi === ZIP || d.nama === ZIP) {
+      const btn = $("#my"); if (btn.disabled) return false;
+      btn.disabled = true;
+      SB.jalan(d.bulan, d.lokasi === ZIP ? "" : d.lokasi, $("#f_st")).then(() => { btn.disabled = false; });
+      return false;
+    }
     try { localStorage.setItem("last_slip", JSON.stringify(d)); } catch (e) {}
     chatSend("", { type: "slip", data: d, echoText: "Minta slip gaji\nNama: " + d.nama + "\nBulan: " + d.bulan + "\nLokasi: " + d.lokasi });
     return true;
   });
+  const tombol = () => { const b = $("#my"); if (b) b.textContent = ($("#f_lokasi").value === ZIP || $("#f_nama").value === ZIP) ? "Unduh ZIP" : "Kirim ke bot"; setStat($("#f_st"), ""); };
   $("#f_lokasi").onchange = () => {
-    const l = $("#f_lokasi").value, b = bulanOf(l);
-    const bp = b.includes(cur) ? cur : b[0];
+    const l = $("#f_lokasi").value;
+    if (l === ZIP) {
+      $("#f_bulan").innerHTML = optHtml(semuaBulan, semuaBulan.includes(cur) ? cur : semuaBulan[0]);
+      $("#f_nama").innerHTML = zipNama; $("#f_nama").disabled = true; tombol(); return;
+    }
+    $("#f_nama").disabled = false;
+    const b = bulanOf(l), bp = b.includes(cur) ? cur : b[0];
     $("#f_bulan").innerHTML = optHtml(b, bp, l ? "" : "Pilih lokasi dulu");
     $("#f_nama").innerHTML = optHtml(l ? namaOf(l, bp) : [], "SEMUA", l ? "" : "Pilih lokasi dulu");
+    if (l) $("#f_nama").innerHTML += zipNama;
+    tombol();
   };
+  $("#f_nama").onchange = tombol;
   $("#f_bulan").onchange = () => {
+    if ($("#f_lokasi").value === ZIP) return;
     const prev = $("#f_nama").value;
     const n = namaOf($("#f_lokasi").value, $("#f_bulan").value);
-    $("#f_nama").innerHTML = optHtml(n, n.includes(prev) ? prev : "SEMUA");
+    $("#f_nama").innerHTML = optHtml(n, n.includes(prev) ? prev : "SEMUA") + zipNama;
+    $("#f_nama").value = n.includes(prev) || prev === ZIP ? prev : "SEMUA"; tombol();
   };
 };
 window.formInv = async () => {
@@ -1654,7 +1653,7 @@ function rqView() {
       ${MENU_REQ.filter((m) => bolehMenu(m.k)).map((m) => `<div class="card item fade click" onclick="bukaSub('${m.k}')"><div class="h"><div style="display:flex;gap:12px;align-items:center"><div class="fic">${ic(m.ikon)}</div><div><div class="nm">${esc(m.nama)}</div><div class="mut">${m.ket(cnt)}</div></div></div></div></div>`).join("")}
     </div>`;
   }
-  return `<div class="top"><div><h1>${rqNama[rqSub]}</h1><p>Isi permintaan<span class="dk"> di kiri</span>. Hasilnya muncul di bawah formulir, lalu pindah ke Riwayat<span class="dk"></span> setelah selesai dipakai.</p></div>${rqSub === "slip" ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="slipBulan()">Unduh semua (ZIP)</button><button class="btn pri" onclick="slipManual()">Slip manual</button><button class="btn" onclick="tutupSub()">← Kembali</button></div>' : '<button class="btn" onclick="tutupSub()">← Kembali</button>'}</div>
+  return `<div class="top"><div><h1>${rqNama[rqSub]}</h1><p>Isi permintaan<span class="dk"> di kiri</span>. Hasilnya muncul di bawah formulir, lalu pindah ke Riwayat<span class="dk"></span> setelah selesai dipakai.</p></div>${rqSub === "slip" ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="slipManual()">Slip manual</button><button class="btn" onclick="tutupSub()">← Kembali</button></div>' : '<button class="btn" onclick="tutupSub()">← Kembali</button>'}</div>
   <div class="duo"><div class="main"><div id="formbox"></div><div class="card" id="aktifwrap" style="margin-top:16px"><div class="hh" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Hasil terbaru</h3><span class="mut">sedang berjalan atau baru selesai</span></div><div id="aktif" class="grid still"></div></div></div>
   <aside class="aside">${tutHtml(rqSub)}<div class="card his"><div class="hh"><h3>Riwayat hasil</h3><span class="mut">yang sudah selesai dipakai</span></div><div id="hasil" class="grid still hisbody"></div></div></aside></div>`;
 }
