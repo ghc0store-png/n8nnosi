@@ -499,6 +499,10 @@ main:has(.duo3){max-width:1560px}
 #formbox .form{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px 12px;align-items:start}
 #formbox .form>label{font-size:12.5px}
 #formbox .form input,#formbox .form select{padding:7px 10px;font-size:13.5px;border-radius:9px}
+#formbox .form select{padding-right:30px;background-position:right 11px center}
+#formbox .form.slipf{grid-template-columns:minmax(0,1.35fr) minmax(0,1.15fr) minmax(0,.6fr) minmax(0,1.2fr);align-items:end}
+#formbox .form.slipf .fstat{grid-column:1/-1}
+@media(max-width:760px){#formbox .form.slipf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 #formbox>.card>.row{margin-top:10px!important;justify-content:flex-start}
 #aktifwrap{padding:12px 14px}
 @media(max-width:620px){[data-doc="idcard"] .form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}[data-doc="idcard"] .form>label:nth-child(1){grid-column:1/-1;grid-row:auto}[data-doc="idcard"] .form>label:nth-child(2){grid-column:1/-1}[data-doc="idcard"] .form>label:nth-child(3),[data-doc="idcard"] .form>label:nth-child(4){grid-column:auto}}
@@ -1199,10 +1203,10 @@ window.formSlip = async (cakra) => {
   const ZIP = "__ZIP__", zipNama = cakra ? "" : `<option value="${ZIP}">SEMUA — ZIP, 1 PDF per orang</option>`, idxB = (p) => { const m = String(p).split(" "); return (+m[1] || 0) * 12 + NAMA_BLN.indexOf(m[0]); };
   const semuaBulan = [...new Set(lokasi.flatMap((l) => bulanOf(l)))].sort((x, y) => idxB(y) - idxB(x));
   const optLok = `<option value="">Pilih lokasi…</option>` + (cakra ? "" : `<option value="${ZIP}">★ SEMUA LOKASI — ZIP, 1 PDF per orang</option>`) + optHtml(lokasi, l0);   // ZIP bulanan baru untuk Ray (template Cakra menyusul)
-  sheet("Minta slip gaji " + (cakra ? "Cakra" : "Ray"), `<div class="form"><label>Lokasi / client<select id="f_lokasi">${optLok}</select></label>
-    <label>Nama karyawan (sesuai bulan)<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}${l0 && !cakra ? zipNama : ""}</select></label>
+  sheet("Minta slip gaji " + (cakra ? "Cakra" : "Ray"), `<div class="form slipf"><label>Lokasi / client<select id="f_lokasi">${optLok}</select></label>
+    <label>Nama karyawan<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}${l0 && !cakra ? zipNama : ""}</select></label>
     <label>Tahun<select id="f_tahun">${optHtml(l0 ? tahunOf(bulanOf(l0)) : [], b0 ? yr(b0) : "", "Pilih lokasi dulu")}</select></label>
-    <label>Bulan (sesuai Rekap Gaji)<select id="f_bulan">${optHtml(l0 ? inYear(bulanOf(l0), yr(b0)) : [], b0, "Pilih lokasi dulu")}</select></label><div class="fstat" id="f_st"></div></div>`, "Kirim ke bot", () => {
+    <label>Bulan<select id="f_bulan">${optHtml(l0 ? inYear(bulanOf(l0), yr(b0)) : [], b0, "Pilih lokasi dulu")}</select></label><div class="fstat" id="f_st"></div></div>`, "Kirim ke bot", () => {
     const d = { nama: $("#f_nama").value, bulan: $("#f_bulan").value, lokasi: $("#f_lokasi").value };
     if (!d.nama || !d.bulan || !d.lokasi) { toast("Pilih lokasi, nama, dan bulan"); return false; }
     if (d.lokasi === ZIP || d.nama === ZIP) {
