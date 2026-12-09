@@ -232,6 +232,12 @@ html{scroll-behavior:smooth}
 .stat .ic{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent)}
 .nav{transition:background .2s,color .2s,transform .2s var(--ease)}.nav:hover{transform:translateX(3px)}
 .nav.on{box-shadow:0 10px 22px -10px var(--acc),inset 0 1px 0 rgba(255,255,255,.25)}
+body.cakra .nav.on[data-k="slip"],body.cakra .tabbar button.on[data-k="slip"]{background:linear-gradient(135deg,#e5384f,#b3122e);box-shadow:0 10px 22px -10px #e5384f,inset 0 1px 0 rgba(255,255,255,.25)}
+.stabs{display:inline-flex;gap:6px;padding:4px;border-radius:14px;border:1px solid var(--line);background:rgba(127,127,127,.08);margin:0 0 14px}
+.stabs button{padding:9px 26px;border-radius:10px;border:0;background:transparent;color:var(--tx);font:inherit;font-weight:700;letter-spacing:.3px;cursor:pointer;transition:background .2s,color .2s}
+.stabs button.on{color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -8px var(--acc)}
+.stabs button.cak.on{background:linear-gradient(135deg,#e5384f,#b3122e);box-shadow:0 8px 18px -8px #e5384f}
+body.cakra{--acc:#d62839;--acc2:#a4161a;--accsoft:rgba(214,40,57,.12)}
 .side{background:linear-gradient(180deg,var(--glass),color-mix(in srgb,var(--glass) 70%,transparent))}
 .logo{box-shadow:0 10px 24px -8px var(--acc),inset 0 1px 0 rgba(255,255,255,.35)}
 .tabbar{border-radius:26px;box-shadow:0 18px 40px -14px rgba(20,24,39,.35),var(--shadow);background:color-mix(in srgb,var(--surface) 78%,transparent)}
@@ -702,11 +708,11 @@ I.shield ='<path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="m9 12 
 I.bank = '<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/>';
 const ic = (n) => `<svg viewBox="0 0 24 24">${I[n]}</svg>`;
 // Menu utama (datar). Kolom ke-4 = judul kelompok di bar samping. Kunci slip/inv/bpjs/idcard/flyer = menu dokumen (hak akses per akun).
-const TABS_ALL = [["slip", "Slip Gaji", "money", "Dokumen"], ["inv", "Invoice", "doc", "Dokumen"], ["bpjs", "BPJS", "shield", "Dokumen"], ["idcard", "ID Card", "idc", "Dokumen"], ["flyer", "Flyer Lowongan", "img", "Dokumen"],
+const TABS_ALL = [["slip", "SLIP GAJI", "money", "Dokumen"], ["inv", "Invoice", "doc", "Dokumen"], ["bpjs", "BPJS", "shield", "Dokumen"], ["idcard", "ID Card", "idc", "Dokumen"], ["flyer", "Flyer Lowongan", "img", "Dokumen"],
   ["lh", "Laporan Harian Internal", "doc", "Dokumen"], ["peng", "Pengeluaran Operasional", "money", "Keuangan"], ["a86", "Pengajuan 86", "kas", "Keuangan"], ["vr", "Verifikasi No Rekening", "bank", "Keuangan"],
   ["ov", "Ringkasan", "home", "Sistem"], ["wf", "Workflow", "flow", "Sistem"], ["er", "Eror", "alert", "Sistem"], ["hi", "Riwayat", "clock", "Sistem"], ["st", "Pengaturan", "cog", "Sistem"]];
 const REQ_TOP = ["slip", "inv", "bpjs"], MENU_KEYS = ["slip", "inv", "bpjs", "idcard", "flyer", "lh", "peng", "a86", "vr"];
-const topOf = () => (tab === "rq" ? (rqSub === "slip" || rqSub === "inv" ? rqSub : rqSub ? "bpjs" : "") : tab);
+const topOf = () => (tab === "rq" ? (rqSub === "slipc" ? "slip" : rqSub === "slip" || rqSub === "inv" ? rqSub : rqSub ? "bpjs" : "") : tab);
 const tabsBoleh = () => (PERAN === "admin" ? TABS_ALL : TABS_ALL.filter((t) => MENU_KEYS.includes(t[0]) && MENUS.includes(t[0])));
 
 /*anti-kedip*/ const _last = new WeakMap();
@@ -833,7 +839,7 @@ const clSt = { menunggu: ["Menunggu", "mut"], menganalisis: ["Menganalisis…", 
 /* ---------- Pengaturan: kelola akun pekerja (khusus admin) ---------- */
 // Daftar menu di halaman Permintaan. Menu baru: tambah satu baris di sini (dan kuncinya di MENU_KEYS pada Worker).
 const MENU_REQ = [
-  { k: "slip", nama: "Slip Gaji", ikon: "money", ket: (cnt) => `Buat slip gaji karyawan • ${cnt("slip")} dokumen` },
+  { k: "slip", nama: "SLIP GAJI", ikon: "money", ket: (cnt) => `Buat slip gaji karyawan Ray dan Cakra • ${cnt("slip") + cnt("slipc")} dokumen` },
   { k: "inv", nama: "Invoice", ikon: "doc", ket: (cnt) => `Buat invoice dan kwitansi • ${cnt("inv")} dokumen` },
   { k: "bpjs", nama: "BPJS", ikon: "shield", ket: () => "Bukti bayar dan pengolahan BPJS" },
   { k: "idcard", nama: "ID Card", ikon: "idc", ket: () => "Buat ID Card karyawan" },
@@ -1160,12 +1166,15 @@ function smBukaPdf(b64, judul, nama) {
 window.slipManualBuka = async (id) => {
   try { toast("Membuka slip…"); const r = await api("/api/hasil/" + id); if (r.error) return toast(r.error); smBukaPdf(r.image_b64, r.judul, "slip-" + slugNama(r.judul) + ".pdf"); } catch (e) { if (e.message !== "login") toast("Gagal membuka slip"); }
 };
-window.formSlip = async () => {
+window.formSlip = async (cakra) => {
+  const KS = cakra ? "last_slipc" : "last_slip", NM = cakra ? "SLIP GAJI CAKRA" : "SLIP GAJI RAY";
   toast("Memuat daftar lokasi…");
   const P = await getPil();
   const now = new Date(), cur = NAMA_BLN[now.getMonth()] + " " + now.getFullYear();
-  let ls = {}; try { ls = JSON.parse(localStorage.getItem("last_slip") || "{}"); } catch (e) {}
-  const slip = (P && P.slip) || {}, lokasi = Object.keys(slip).sort();
+  let ls = {}; try { ls = JSON.parse(localStorage.getItem(KS) || "{}"); } catch (e) {}
+  const slip = (P && P.slip) || {}, isCk = (l) => /cakra/i.test(l);
+  // Cakra: semua lokasi tampil (PIC kadang lupa menandai Cakra di rekap), yang bernama CAKRA ditaruh paling atas
+  const lokasi = Object.keys(slip).sort((a, b) => cakra ? (isCk(b) - isCk(a)) || a.localeCompare(b) : a.localeCompare(b));
   if (!lokasi.length) { toast("Daftar lokasi belum tersedia — coba lagi sebentar"); return; }
   const bulanOf = (l) => ((slip[l] && slip[l].periode) || []).map((p) => p.toUpperCase()).reverse();
   const namaOf = (l, b) => {
@@ -1174,12 +1183,22 @@ window.formSlip = async () => {
     return ["SEMUA"].concat(key ? o.bln[key] : o.bln ? [] : o.nama || []);
   };
   const l0 = slip[ls.lokasi] ? ls.lokasi : "", b0 = l0 ? (bulanOf(l0).includes(ls.bulan) ? ls.bulan : bulanOf(l0).includes(cur) ? cur : bulanOf(l0)[0]) : "";
-  const ZIP = "__ZIP__", zipNama = `<option value="${ZIP}">SEMUA — ZIP, 1 PDF per orang</option>`, idxB = (p) => { const m = String(p).split(" "); return (+m[1] || 0) * 12 + NAMA_BLN.indexOf(m[0]); };
+  // TAHUN: pilih tahun dulu, bulan menyesuaikan (awal tahun cukup ganti tahun)
+  const yr = (p) => String(p).split(" ")[1] || "", tahunOf = (a) => [...new Set(a.map(yr))].sort((x, y) => y - x), inYear = (a, y) => a.filter((p) => yr(p) === y);
+  const tahunBulan = (list, pref) => {   // isi pilihan Tahun + Bulan dari daftar periode; kembalikan bulan terpilih
+    const th = tahunOf(list), y = pref ? yr(pref) : (th.includes(String(now.getFullYear())) ? String(now.getFullYear()) : th[0]);
+    const bl = inYear(list, y), pilih = pref && bl.includes(pref) ? pref : bl[0];
+    $("#f_tahun").innerHTML = optHtml(th, y, th.length ? "" : "Pilih lokasi dulu"); $("#f_bulan").innerHTML = optHtml(bl, pilih, th.length ? "" : "Pilih lokasi dulu");
+    return pilih;
+  };
+  let daftarBulan = l0 ? bulanOf(l0) : [];
+  const ZIP = "__ZIP__", zipNama = cakra ? "" : `<option value="${ZIP}">SEMUA — ZIP, 1 PDF per orang</option>`, idxB = (p) => { const m = String(p).split(" "); return (+m[1] || 0) * 12 + NAMA_BLN.indexOf(m[0]); };
   const semuaBulan = [...new Set(lokasi.flatMap((l) => bulanOf(l)))].sort((x, y) => idxB(y) - idxB(x));
-  const optLok = `<option value="">Pilih lokasi…</option><option value="${ZIP}">★ SEMUA LOKASI — ZIP, 1 PDF per orang</option>` + optHtml(lokasi, l0);
-  sheet("Minta slip gaji", `<div class="form"><label>Lokasi / client<select id="f_lokasi">${optLok}</select></label>
-    <label>Nama karyawan (sesuai bulan)<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}${l0 ? zipNama : ""}</select></label>
-    <label>Bulan (sesuai Rekap Gaji)<select id="f_bulan">${optHtml(l0 ? bulanOf(l0) : [], b0, "Pilih lokasi dulu")}</select></label><div class="fstat" id="f_st"></div></div>`, "Kirim ke bot", () => {
+  const optLok = `<option value="">Pilih lokasi…</option>` + (cakra ? "" : `<option value="${ZIP}">★ SEMUA LOKASI — ZIP, 1 PDF per orang</option>`) + optHtml(lokasi, l0);   // ZIP bulanan baru untuk Ray (template Cakra menyusul)
+  sheet("Minta slip gaji " + (cakra ? "Cakra" : "Ray"), `<div class="form"><label>Lokasi / client<select id="f_lokasi">${optLok}</select></label>
+    <label>Nama karyawan (sesuai bulan)<select id="f_nama">${optHtml(l0 ? namaOf(l0, b0) : [], ls.nama, "Pilih lokasi dulu")}${l0 && !cakra ? zipNama : ""}</select></label>
+    <label>Tahun<select id="f_tahun">${optHtml(l0 ? tahunOf(bulanOf(l0)) : [], b0 ? yr(b0) : "", "Pilih lokasi dulu")}</select></label>
+    <label>Bulan (sesuai Rekap Gaji)<select id="f_bulan">${optHtml(l0 ? inYear(bulanOf(l0), yr(b0)) : [], b0, "Pilih lokasi dulu")}</select></label><div class="fstat" id="f_st"></div></div>`, "Kirim ke bot", () => {
     const d = { nama: $("#f_nama").value, bulan: $("#f_bulan").value, lokasi: $("#f_lokasi").value };
     if (!d.nama || !d.bulan || !d.lokasi) { toast("Pilih lokasi, nama, dan bulan"); return false; }
     if (d.lokasi === ZIP || d.nama === ZIP) {
@@ -1188,25 +1207,28 @@ window.formSlip = async () => {
       SB.jalan(d.bulan, d.lokasi === ZIP ? "" : d.lokasi, $("#f_st")).then(() => { btn.disabled = false; });
       return false;
     }
-    try { localStorage.setItem("last_slip", JSON.stringify(d)); } catch (e) {}
-    chatSend("", { type: "slip", data: d, echoText: "Minta slip gaji\nNama: " + d.nama + "\nBulan: " + d.bulan + "\nLokasi: " + d.lokasi });
+    try { localStorage.setItem(KS, JSON.stringify(d)); } catch (e) {}
+    chatSend("", { type: cakra ? "slipc" : "slip", data: d, echoText: (cakra ? "Minta slip gaji CAKRA" : "Minta slip gaji") + "\nNama: " + d.nama + "\nBulan: " + d.bulan + "\nLokasi: " + d.lokasi });
     return true;
   });
   const tombol = () => { const b = $("#my"); if (b) b.textContent = ($("#f_lokasi").value === ZIP || $("#f_nama").value === ZIP) ? "Unduh ZIP" : "Kirim ke bot"; setStat($("#f_st"), ""); };
   $("#f_lokasi").onchange = () => {
     const l = $("#f_lokasi").value;
     if (l === ZIP) {
-      $("#f_bulan").innerHTML = optHtml(semuaBulan, semuaBulan.includes(cur) ? cur : semuaBulan[0]);
+      daftarBulan = semuaBulan; tahunBulan(semuaBulan, semuaBulan.includes(cur) ? cur : "");
       $("#f_nama").innerHTML = zipNama; $("#f_nama").disabled = true; tombol(); return;
     }
     $("#f_nama").disabled = false;
-    const b = bulanOf(l), bp = b.includes(cur) ? cur : b[0];
-    $("#f_bulan").innerHTML = optHtml(b, bp, l ? "" : "Pilih lokasi dulu");
+    const b = bulanOf(l); daftarBulan = b; const bp = tahunBulan(b, b.includes(cur) ? cur : "");
     $("#f_nama").innerHTML = optHtml(l ? namaOf(l, bp) : [], "SEMUA", l ? "" : "Pilih lokasi dulu");
     if (l) $("#f_nama").innerHTML += zipNama;
     tombol();
   };
   $("#f_nama").onchange = tombol;
+  $("#f_tahun").onchange = () => {
+    const y = $("#f_tahun").value, bl = inYear(daftarBulan, y);
+    $("#f_bulan").innerHTML = optHtml(bl, bl[0]); $("#f_bulan").onchange();
+  };
   $("#f_bulan").onchange = () => {
     if ($("#f_lokasi").value === ZIP) return;
     const prev = $("#f_nama").value;
@@ -1323,9 +1345,9 @@ const empty = (i, t) => `<div class="empty">${ic(i)}<div>${t}</div></div>`;
 function chrome() {
   $("#akunTxt").textContent = $("#akunSide").textContent = akunNama(); tombolPasang();
   const er = S ? openErrs().filter((e) => S.now - new Date(e.started) < 864e5).length : 0;
-  const aktif = topOf();
-  setHtml($("#sidenav"), tabsBoleh().map(([k, n, i, g], x, arr) => (g && (x === 0 || arr[x - 1][3] !== g) ? `<div class="navgrp">${g}</div>` : "") + `<button class="nav ${aktif === k ? "on" : ""}" onclick="go('${k}')">${ic(i)}${n}${k === "er" && er ? `<span class="cnt">${er}</span>` : k === "peng" && pgBadge ? `<span class="cnt">${pgBadge}</span>` : k === "a86" && a86Badge ? `<span class="cnt">${a86Badge}</span>` : ""}</button>`).join(""));
-  setHtml($("#tabbar"), tabsBoleh().map(([k, n, i]) => `<button class="${aktif === k ? "on" : ""}" onclick="go('${k}')">${ic(i)}<span>${n}</span>${k === "er" && er ? `<b class="dotc">${er}</b>` : k === "peng" && pgBadge ? `<b class="dotc">${pgBadge}</b>` : k === "a86" && a86Badge ? `<b class="dotc">${a86Badge}</b>` : ""}</button>`).join(""));
+  const aktif = topOf(); document.body.classList.toggle("cakra", tab === "rq" && rqSub === "slipc");
+  setHtml($("#sidenav"), tabsBoleh().map(([k, n, i, g], x, arr) => (g && (x === 0 || arr[x - 1][3] !== g) ? `<div class="navgrp">${g}</div>` : "") + `<button class="nav ${aktif === k ? "on" : ""}" data-k="${k}" onclick="go('${k}')">${ic(i)}${n}${k === "er" && er ? `<span class="cnt">${er}</span>` : k === "peng" && pgBadge ? `<span class="cnt">${pgBadge}</span>` : k === "a86" && a86Badge ? `<span class="cnt">${a86Badge}</span>` : ""}</button>`).join(""));
+  setHtml($("#tabbar"), tabsBoleh().map(([k, n, i]) => `<button class="${aktif === k ? "on" : ""}" data-k="${k}" onclick="go('${k}')">${ic(i)}<span>${n}</span>${k === "er" && er ? `<b class="dotc">${er}</b>` : k === "peng" && pgBadge ? `<b class="dotc">${pgBadge}</b>` : k === "a86" && a86Badge ? `<b class="dotc">${a86Badge}</b>` : ""}</button>`).join(""));
   if (window._navTab !== aktif) { window._navTab = aktif; try { const b = $("#tabbar button.on"); if (b && b.scrollIntoView) b.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) {} }
   const online = S && !netOff && S.now - S.agentSeen < 45000;
   const a = $("#agentS"); a.className = "pill " + (S ? (online ? "ok" : "er") : "mut"); a.lastChild.textContent = netOff ? "Tidak ada koneksi" : S ? (online ? "Server online" : "Server offline") : "memuat";
@@ -1403,14 +1425,15 @@ function chatItems() {
 }
 /*sub-halaman*/
 let rqSub = "";
-const rqNama = { slip: "Slip Gaji", inv: "Invoice", bpjs: "BPJS", bb: "Bukti Bayar BPJS", bbtk: "Bukti Bayar BPJS TK", bbkp: "Bukti Bayar BPJS - Pisah Otomatis", bbkes: "Bukti Bayar BPJS KES", rb: "Rincian Bukti Bayar BPJS", rkes: "Rincian Bukti Bayar BPJS KES", rtk: "Rincian Bukti Bayar BPJS TK", rab: "Rekap RAB BPJS", gaji: "Rekap Gaji BPJS", hasil: "Hasil BPJS", rkesM: "BPJS KES - Data Mentah", rkesH: "BPJS KES - Data Hasil", rtkM: "BPJS TK - Data Mentah", rtkH: "BPJS TK - Data Hasil", rabM: "Rekap RAB - Data Mentah", rabH: "Rekap RAB - Data Hasil", gajiM: "Rekap Gaji - Data Mentah", gajiH: "Rekap Gaji - Data Hasil" };
+const rqNama = { slip: "SLIP GAJI", slipc: "SLIP GAJI", inv: "Invoice", bpjs: "BPJS", bb: "Bukti Bayar BPJS", bbtk: "Bukti Bayar BPJS TK", bbkp: "Bukti Bayar BPJS - Pisah Otomatis", bbkes: "Bukti Bayar BPJS KES", rb: "Rincian Bukti Bayar BPJS", rkes: "Rincian Bukti Bayar BPJS KES", rtk: "Rincian Bukti Bayar BPJS TK", rab: "Rekap RAB BPJS", gaji: "Rekap Gaji BPJS", hasil: "Hasil BPJS", rkesM: "BPJS KES - Data Mentah", rkesH: "BPJS KES - Data Hasil", rtkM: "BPJS TK - Data Mentah", rtkH: "BPJS TK - Data Hasil", rabM: "Rekap RAB - Data Mentah", rabH: "Rekap RAB - Data Hasil", gajiM: "Rekap Gaji - Data Mentah", gajiH: "Rekap Gaji - Data Hasil" };
 // tentukan jenis tiap pesan (slip/invoice); pesan netral (SETUJU, BATAL, dll) ikut jenis pesan sebelumnya
 function jenisPesan(items) {
   let cur = "";
   return items.map((o) => {
     const t = String(o.text || "") + " " + String(o.filename || "") + " " + String(o.caption || "");
     let j = "";
-    if (o.kind === "file") j = /invoice|kwitansi/i.test(t) ? "inv" : /slip/i.test(t) ? "slip" : "";
+    if (o.kind === "file") j = /invoice|kwitansi/i.test(t) ? "inv" : /slip.*cakra|cakra.*slip/i.test(t) ? "slipc" : /slip/i.test(t) ? "slip" : "";
+    else if (/^\s*Minta slip gaji CAKRA/i.test(o.text || "")) j = "slipc";
     else if (/^\s*(Minta slip gaji|Nama:)/i.test(o.text || "")) j = "slip";
     else if (/^\s*(Buat invoice|Lokasi:)/i.test(o.text || "")) j = "inv";
     else if (/No\. ?Invoice|No\. ?Kwitansi|Tanggal Pengiriman|Bagian Kerja|Invoice & Kwitansi|Terbilang/i.test(t)) j = "inv";
@@ -1467,7 +1490,16 @@ const TUT = {
     "Tekan <b>Kirim pengajuan</b>. Bila diminta revisi, buka pengajuannya lalu tekan <b>Ubah & ajukan ulang</b>; persetujuan dimulai lagi dari HRD."
   ], c: { isi: [["Judul", "BBM kendaraan operasional"], ["Kategori / lokasi", "Transportasi / DPU Kota Semarang"], ["Nominal", "350000"], ["Uraian", "BBM kunjungan lapangan"], ["Rekening", "BCA / 1234567890 / Budi Santoso"], ["Lampiran", "Foto nota BBM"]], hasil: "Pengajuan masuk ke <b>HRD</b>, lalu Direktur Operasional, Direktur Utama, dan terakhir <b>Bendahara</b> yang membayar. Status akhir <b>Dibayar</b>." },
   t: "Lampirkan nota yang jelas agar tidak diminta revisi." },
-  slip: { j: "Cara membuat Slip Gaji", u: "Membuat slip gaji PDF untuk satu karyawan, atau semua karyawan di satu lokasi.", s: [
+  slipc: { j: "Cara membuat Slip Gaji Cakra", u: "Membuat slip gaji PDF PT Cakra Adidaya Perkasa untuk satu karyawan, atau semua karyawan di satu lokasi Cakra.", s: [
+    "Pilih <b>Lokasi / client</b>. Lokasi yang bernama CAKRA ada di paling atas, disusul semua lokasi lain.",
+    "Pilih <b>Nama karyawan</b>. Pilih <b>SEMUA</b> untuk satu lokasi sekaligus.",
+    "Pilih <b>Bulan</b> sesuai Rekap Gaji.",
+    "Tekan <b>Kirim ke bot</b>, lalu tunggu sekitar 30 detik.",
+    "Hasil muncul di <b>Hasil terbaru</b>. Tekan <b>Review</b> untuk memeriksa, lalu <b>Unduh PDF</b>.",
+    "Setelah dipakai, tekan <b>Selesai</b>. Slip pindah ke <b>Riwayat hasil</b>."
+  ], c: { isi: [["Lokasi", "SEKDA PROV CS CAKRA"], ["Nama", "NAMA KARYAWAN"], ["Bulan", "NOVEMBER 2026"]], hasil: "Muncul berkas <b>Slip Gaji Cakra - NAMA KARYAWAN - NOVEMBER 2026.pdf</b>." },
+  t: "Slip ini memakai kop PT Cakra Adidaya Perkasa. Data diambil dari Rekap Gaji yang sama dengan Ray." },
+  slip: { j: "Cara membuat Slip Gaji Ray", u: "Membuat slip gaji PDF untuk satu karyawan, atau semua karyawan di satu lokasi.", s: [
     "Pilih <b>Lokasi / client</b>.",
     "Pilih <b>Nama karyawan</b>. Pilih <b>SEMUA</b> untuk satu lokasi sekaligus.",
     "Pilih <b>Bulan</b> sesuai Rekap Gaji.",
@@ -1654,15 +1686,16 @@ function rqView() {
     </div>`;
   }
   return `<div class="top"><div><h1>${rqNama[rqSub]}</h1><p>Isi permintaan<span class="dk"> di kiri</span>. Hasilnya muncul di bawah formulir, lalu pindah ke Riwayat<span class="dk"></span> setelah selesai dipakai.</p></div>${rqSub === "slip" ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="slipManual()">Slip manual</button><button class="btn" onclick="tutupSub()">← Kembali</button></div>' : '<button class="btn" onclick="tutupSub()">← Kembali</button>'}</div>
+  ${rqSub === "slip" || rqSub === "slipc" ? `<div class="stabs"><button class="${rqSub === "slip" ? "on" : ""}" onclick="bukaSub('slip')">RAY</button><button class="cak ${rqSub === "slipc" ? "on" : ""}" onclick="bukaSub('slipc')">CAKRA</button></div>` : ""}
   <div class="duo"><div class="main"><div id="formbox"></div><div class="card" id="aktifwrap" style="margin-top:16px"><div class="hh" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px"><h3 style="margin:0;font-size:16px">Hasil terbaru</h3><span class="mut">sedang berjalan atau baru selesai</span></div><div id="aktif" class="grid still"></div></div></div>
   <aside class="aside">${tutHtml(rqSub)}<div class="card his"><div class="hh"><h3>Riwayat hasil</h3><span class="mut">yang sudah selesai dipakai</span></div><div id="hasil" class="grid still hisbody"></div></div></aside></div>`;
 }
 const LANGSUNG = { rkes: "rkesH", rtk: "rtkH", rab: "rabH", gaji: "gajiH" };   // langsung ke Data Hasil
 window.bukaSub = async (k) => {
   rqSub = LANGSUNG[k] || k; chatBuilt = false; render();
-  if (k !== "slip" && k !== "inv") { window.scrollTo({ top: 0 }); return; }
+  if (k !== "slip" && k !== "slipc" && k !== "inv") { window.scrollTo({ top: 0 }); return; }
   window._inline = $("#formbox");
-  try { await (k === "slip" ? formSlip() : formInv()); } finally { window._inline = null; }
+  try { await (k === "slip" ? formSlip() : k === "slipc" ? formSlip(true) : formInv()); } finally { window._inline = null; }
   paintChat();
 };
 const BALIK = { bbkp: "bb", bbtk: "bb", bbkes: "bb", rkesH: "rb", rtkH: "rb", rabH: "bpjs", gajiH: "bpjs", rkesM: "rkesH", rtkM: "rtkH", rabM: "rabH", gajiM: "gajiH", rkes: "rb", rtk: "rb", rab: "bpjs", gaji: "bpjs", bb: "bpjs", rb: "bpjs", hasil: "bpjs" };
@@ -2502,7 +2535,7 @@ function render() {
   if (tab === "rq") {
     if (!chatBuilt) { $("#view").innerHTML = rqView(); chatBuilt = true; if (rqSub === "bbtk" || rqSub === "bbkes") bbInit(); else if (rqSub === "bbkp") kpInit(); else if (BP[rqSub]) bpInit(); else if (rqSub === "bpjs") pjInit(); }
     if (!BP[rqSub]) paintChat();
-    if (REQ_TOP.includes(rqSub)) document.querySelectorAll('#view button[onclick="tutupSub()"]').forEach((b) => (b.hidden = true));
+    if (REQ_TOP.includes(rqSub) || rqSub === "slipc") document.querySelectorAll('#view button[onclick="tutupSub()"]').forEach((b) => (b.hidden = true));
     return;
   }
   chatBuilt = false;
